@@ -1,0 +1,80 @@
+services:
+  xbeat-backend:
+    build:
+      context: ./xbeat/backend
+      dockerfile: Dockerfile
+    container_name: fyp-xbeat-backend
+    restart: unless-stopped
+    env_file:
+      - ./xbeat/backend/.env
+      - ./xbeat/backend/.env.docker
+    environment:
+      - PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
+    ports:
+      - "${XBEAT_BACKEND_PORT:-8000}:8000"
+
+  xbeat-conductor:
+    build:
+      context: ./xbeat/backend
+      dockerfile: Dockerfile
+    container_name: fyp-xbeat-conductor
+    restart: unless-stopped
+    command: ["node", "crawler.js"]
+    env_file:
+      - ./xbeat/backend/.env
+      - ./xbeat/backend/.env.docker
+    environment:
+      - CRAWLER_RUN_ONCE=false
+      - PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
+
+  xbeat-price-settler:
+    build:
+      context: ./xbeat/backend
+      dockerfile: Dockerfile
+    container_name: fyp-xbeat-price-settler
+    restart: unless-stopped
+    command: ["node", "price-settler.js"]
+    env_file:
+      - ./xbeat/backend/.env
+      - ./xbeat/backend/.env.docker
+    environment:
+      - PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
+
+  bachat-bazaar-frontend:
+    build:
+      context: ./bachat-bazaar/frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ${PUBLIC_API_URL:-http://localhost:8000/api/v1}
+    container_name: fyp-bachat-bazaar-frontend
+    restart: unless-stopped
+    depends_on:
+      - xbeat-backend
+    ports:
+      - "${BACHAT_FRONTEND_PORT:-5173}:80"
+
+  xbeat-frontend:
+    build:
+      context: ./xbeat
+      dockerfile: Dockerfile
+      args:
+        REACT_APP_API_URL: ${PUBLIC_API_URL:-http://localhost:8000/api/v1}
+    container_name: fyp-xbeat-frontend
+    restart: unless-stopped
+    depends_on:
+      - xbeat-backend
+    ports:
+      - "${XBEAT_FRONTEND_PORT:-3001}:80"
+
+  shophub-frontend:
+    build:
+      context: ./shophub
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:8000/api/v1}
+    container_name: fyp-shophub-frontend
+    restart: unless-stopped
+    depends_on:
+      - xbeat-backend
+    ports:
+      - "${SHOPHUB_FRONTEND_PORT:-3000}:3000"
